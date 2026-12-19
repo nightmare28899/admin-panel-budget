@@ -1,5 +1,6 @@
 "use client";
 
+import { canConfirmStatement } from "./statementConfirmReadiness";
 import { Input, InputNumber, Select, Table, type TableColumnsType, type TableProps } from "antd";
 import { cloneElement, useCallback, useEffect, useMemo, useRef, useState, type AriaAttributes, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
@@ -303,15 +304,14 @@ export function StatementReviewView({
     (row) => !row.decisionNote?.trim(),
   );
   const reconciliationPassed = statementImport?.reconciliation?.status === "PASSED";
-  const canConfirm = Boolean(
-    editable &&
-      reconciliationPassed &&
-      pendingCount === 0 &&
-      includedRows.length > 0 &&
-      invalidIncludedRows.length === 0 &&
-      adjustedRowsMissingReason.length === 0 &&
-      changedRows.length === 0,
-  );
+  const canConfirm = canConfirmStatement({
+    editable: Boolean(editable),
+    reconciliationPassed,
+    pendingCount,
+    invalidIncludedCount: invalidIncludedRows.length,
+    adjustedMissingReasonCount: adjustedRowsMissingReason.length,
+    changedRowCount: changedRows.length,
+  });
 
   useEffect(() => {
     if (changedRows.length === 0) return;
@@ -328,7 +328,6 @@ export function StatementReviewView({
   const blockers = [
     !reconciliationPassed ? t("reconciliationMustPass") : undefined,
     pendingCount > 0 ? t("rowsStillPending", { count: formatNumber(pendingCount), rows: t(pendingCount === 1 ? "rowIs" : "rowsAre") }) : undefined,
-    includedRows.length === 0 ? t("atLeastOneExpense") : undefined,
     invalidIncludedRows.length > 0
       ? t("rowsMissingData", { count: formatNumber(invalidIncludedRows.length), rows: t(invalidIncludedRows.length === 1 ? "rowIs" : "rowsAre") })
       : undefined,
@@ -1347,7 +1346,11 @@ export function StatementReviewView({
         onClose={() => setConfirmOpen(false)}
         onConfirm={confirmImport}
          title={t("createReviewedExpenses")}
-         description={t("createReviewedDescription", { count: formatNumber(includedRows.length), expenses: t(includedRows.length === 1 ? "expenseWord" : "expensesWord") })}
+         description={
+           includedRows.length === 0
+             ? t("confirmWithoutNewExpensesDescription")
+             : t("createReviewedDescription", { count: formatNumber(includedRows.length), expenses: t(includedRows.length === 1 ? "expenseWord" : "expensesWord") })
+         }
          confirmLabel={t("confirmExpenses")}
          confirmingLabel={t("confirming")}
         confirmVariant="success"
